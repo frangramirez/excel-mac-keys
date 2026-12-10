@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 
 ID="ar.contablix.teclazo"
 APP="$HOME/Applications/Teclazo.app"
-MOTOR_DIR="$HOME/Library/Application Support/Teclazo"
+MOTOR_DIR="/Library/Application Support/Teclazo"   # de root: ningún programa del usuario lo puede cambiar
 AGENTE="$HOME/Library/LaunchAgents/$ID.plist"
 LOG="$HOME/Library/Logs/teclazo.log"
 
@@ -17,9 +17,9 @@ echo "→ Compilando…"
 rm -rf build && mkdir -p "build/Teclazo.app/Contents/MacOS"
 clang -O2 Lanzador/lanzador.c -o "build/Teclazo.app/Contents/MacOS/teclazo"
 cp Info.plist "build/Teclazo.app/Contents/Info.plist"
-codesign -f -s - "build/Teclazo.app" 2>/dev/null
+codesign -f -s - -o runtime "build/Teclazo.app" 2>/dev/null   # runtime endurecido: ignora DYLD_*
 swiftc -O Sources/main.swift -o build/teclazo-motor
-codesign -f -s - --identifier "$ID.motor" build/teclazo-motor 2>/dev/null
+codesign -f -s - -o runtime --identifier "$ID.motor" build/teclazo-motor 2>/dev/null
 
 launchctl bootout "gui/$(id -u)/$ID" 2>/dev/null || true
 # Versiones anteriores con otro nombre.
@@ -27,8 +27,13 @@ launchctl bootout "gui/$(id -u)/ar.contablix.excel-teclas" 2>/dev/null || true
 rm -f "$HOME/Library/LaunchAgents/ar.contablix.excel-teclas.plist"
 rm -rf "$HOME/Applications/Excel Teclas.app"
 
-mkdir -p "$HOME/Applications" "$HOME/Library/LaunchAgents" "$MOTOR_DIR"
-install -m 755 build/teclazo-motor "$MOTOR_DIR/teclazo-motor"
+mkdir -p "$HOME/Applications" "$HOME/Library/LaunchAgents"
+# El motor hereda el permiso de Accesibilidad: va a una carpeta de root para que ningún otro
+# programa pueda reemplazarlo. Por eso este paso pide la contraseña de administrador.
+echo "→ Instalando el motor en $MOTOR_DIR (pide contraseña de administrador)…"
+sudo install -d -o root -g wheel -m 755 "$MOTOR_DIR"
+sudo install -o root -g wheel -m 755 build/teclazo-motor "$MOTOR_DIR/teclazo-motor"
+rm -rf "$HOME/Library/Application Support/Teclazo"   # ubicación de una versión anterior
 
 # El lanzador se reemplaza sólo si cambió: si es idéntico, macOS conserva el permiso.
 PEDIR_PERMISO=0

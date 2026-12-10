@@ -32,7 +32,8 @@ git clone https://github.com/frangramirez/teclazo.git && cd teclazo && ./instala
 ```
 
 El instalador abre **Configuración del Sistema → Privacidad y seguridad → Accesibilidad**:
-activá **Teclazo** y listo. Arranca solo en cada inicio de sesión.
+activá **Teclazo** y listo. El instalador pide la contraseña de administrador para un paso
+(ver «Seguridad» más abajo). Arranca solo en cada inicio de sesión.
 
 - **Actualizar:** `git pull && ./instalar.sh`. No vuelve a pedir el permiso: Teclazo ocupa una
   sola entrada en Accesibilidad y la conserva entre versiones.
@@ -45,6 +46,10 @@ activá **Teclazo** y listo. Arranca solo en cada inicio de sesión.
   que tiene el permiso de Accesibilidad y arranca el motor como proceso hijo; macOS le atribuye
   al lanzador lo que hace el motor. Como el lanzador casi nunca cambia, actualizar el motor no
   invalida el permiso.
+- Seguridad: el motor hereda ese permiso, así que vive en `/Library/Application Support/Teclazo`
+  con dueño root (el instalador pide la contraseña de administrador para copiarlo). El lanzador
+  se niega a arrancar un motor que otro programa pueda haber reemplazado, le arma el entorno de
+  cero y ambos van firmados con *hardened runtime*, que ignora inyecciones vía `DYLD_*`.
 - Un *event tap* de teclado (por eso pide Accesibilidad) cambia el punto numérico por coma y
   captura ⌘ + número cuando Excel está al frente.
 - ⌘ + número busca los botones de la barra de acceso rápido en la ventana de Excel con la API de
