@@ -1,26 +1,45 @@
 #!/bin/bash
-# Compila e instala Excel Teclas como agente de sesión (arranca solo al iniciar sesión).
-# Volver a correrlo actualiza: macOS pide de nuevo el permiso de Accesibilidad.
+# Compila e instala Teclazo como agente de sesión (arranca solo al iniciar sesión).
+# Dos piezas: el lanzador (Teclazo.app, tiene el permiso de Accesibilidad y casi nunca cambia) y el
+# motor (los atajos). Actualizar sólo reemplaza el motor: el permiso se conserva.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-ID="ar.contablix.excel-teclas"
-APP="$HOME/Applications/Excel Teclas.app"
+ID="ar.contablix.teclazo"
+APP="$HOME/Applications/Teclazo.app"
+MOTOR_DIR="$HOME/Library/Application Support/Teclazo"
 AGENTE="$HOME/Library/LaunchAgents/$ID.plist"
-LOG="$HOME/Library/Logs/excel-teclas.log"
+LOG="$HOME/Library/Logs/teclazo.log"
 
 command -v swiftc >/dev/null || { echo "Falta swiftc: instalá las herramientas con «xcode-select --install»."; exit 1; }
 
 echo "→ Compilando…"
-rm -rf build && mkdir -p "build/Excel Teclas.app/Contents/MacOS"
-swiftc -O Sources/main.swift -o "build/Excel Teclas.app/Contents/MacOS/excel-teclas"
-cp Info.plist "build/Excel Teclas.app/Contents/Info.plist"
-codesign -f -s - "build/Excel Teclas.app"
+rm -rf build && mkdir -p "build/Teclazo.app/Contents/MacOS"
+clang -O2 Lanzador/lanzador.c -o "build/Teclazo.app/Contents/MacOS/teclazo"
+cp Info.plist "build/Teclazo.app/Contents/Info.plist"
+codesign -f -s - "build/Teclazo.app" 2>/dev/null
+swiftc -O Sources/main.swift -o build/teclazo-motor
+codesign -f -s - --identifier "$ID.motor" build/teclazo-motor 2>/dev/null
 
-echo "→ Instalando en ${APP}…"
 launchctl bootout "gui/$(id -u)/$ID" 2>/dev/null || true
-mkdir -p "$HOME/Applications" "$HOME/Library/LaunchAgents"
-rm -rf "$APP" && cp -R "build/Excel Teclas.app" "$APP"
+# Versiones anteriores con otro nombre.
+launchctl bootout "gui/$(id -u)/ar.contablix.excel-teclas" 2>/dev/null || true
+rm -f "$HOME/Library/LaunchAgents/ar.contablix.excel-teclas.plist"
+rm -rf "$HOME/Applications/Excel Teclas.app"
+
+mkdir -p "$HOME/Applications" "$HOME/Library/LaunchAgents" "$MOTOR_DIR"
+install -m 755 build/teclazo-motor "$MOTOR_DIR/teclazo-motor"
+
+# El lanzador se reemplaza sólo si cambió: si es idéntico, macOS conserva el permiso.
+PEDIR_PERMISO=0
+if [ -d "$APP" ] && cmp -s "build/Teclazo.app/Contents/MacOS/teclazo" "$APP/Contents/MacOS/teclazo" \
+   && cmp -s "build/Teclazo.app/Contents/Info.plist" "$APP/Contents/Info.plist"; then
+  echo "→ Lanzador sin cambios: se conserva el permiso de Accesibilidad."
+else
+  echo "→ Instalando ${APP}…"
+  rm -rf "$APP" && cp -R "build/Teclazo.app" "$APP"
+  PEDIR_PERMISO=1
+fi
 
 cat > "$AGENTE" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -28,7 +47,7 @@ cat > "$AGENTE" <<PLIST
 <plist version="1.0">
 <dict>
   <key>Label</key><string>$ID</string>
-  <key>ProgramArguments</key><array><string>$APP/Contents/MacOS/excel-teclas</string></array>
+  <key>ProgramArguments</key><array><string>$APP/Contents/MacOS/teclazo</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>60</integer>
@@ -38,13 +57,14 @@ cat > "$AGENTE" <<PLIST
 </dict>
 </plist>
 PLIST
-
-# Un permiso de una versión anterior queda «activado» pero ya no vale: se borra para que macOS
-# lo vuelva a pedir limpio.
-tccutil reset Accessibility "$ID" >/dev/null 2>&1 || true
 launchctl bootstrap "gui/$(id -u)" "$AGENTE"
 
 echo
-echo "Listo. Falta un paso: en Configuración del Sistema → Privacidad y seguridad → Accesibilidad,"
-echo "activá «Excel Teclas». En unos segundos empieza a andar (registro: $LOG)."
-open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+if [ "$PEDIR_PERMISO" = 1 ]; then
+  echo "Listo. Falta un paso: en Configuración del Sistema → Privacidad y seguridad → Accesibilidad,"
+  echo "activá «Teclazo». Si ya figuraba de una instalación anterior, sacalo con «−» y volvé a"
+  echo "activarlo cuando reaparezca. Registro: $LOG"
+  open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+else
+  echo "Listo: Teclazo actualizado y andando. Registro: $LOG"
+fi

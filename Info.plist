@@ -2,10 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleIdentifier</key><string>ar.contablix.excel-teclas</string>
-  <key>CFBundleName</key><string>Excel Teclas</string>
-  <key>CFBundleDisplayName</key><string>Excel Teclas</string>
-  <key>CFBundleExecutable</key><string>excel-teclas</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleDevelopmentRegion</key><string>es</string>
+  <key>CFBundleIdentifier</key><string>ar.contablix.teclazo</string>
+  <key>CFBundleName</key><string>Teclazo</string>
+  <key>CFBundleDisplayName</key><string>Teclazo</string>
+  <key>CFBundleExecutable</key><string>teclazo</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0.0</string>
   <key>CFBundleVersion</key><string>1</string>
