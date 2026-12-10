@@ -1,5 +1,7 @@
 <p align="center"><img src="docs/portada.jpg" alt="Excel-Mac-Keys — los atajos de Excel para Windows, en tu Mac" width="100%"></p>
 
+<p align="center"><a href="https://github.com/frangramirez/excel-mac-keys/releases/latest/download/Excel-Mac-Keys.dmg"><img src="docs/boton-descargar.png" alt="Descargar Excel-Mac-Keys para Mac" width="340"></a><br><sub>macOS 13 o posterior · Apple Silicon e Intel · <a href="#instalar">cómo se instala</a></sub></p>
+
 # Excel-Mac-Keys
 
 **Los atajos de Excel para Windows, en Excel para Mac.** Un programa chico y sin dependencias que
@@ -23,6 +25,8 @@ teclado queda exactamente como estaba.
 - **⌘ + 1** deja de abrir «Formato de celdas» en Excel: sigue disponible con **Control + 1**.
 
 ## Instalar
+
+<p align="center"><a href="https://github.com/frangramirez/excel-mac-keys/releases/latest/download/Excel-Mac-Keys.dmg"><img src="docs/boton-descargar.png" alt="Descargar Excel-Mac-Keys para Mac" width="340"></a><br><sub>macOS 13 o posterior · Apple Silicon e Intel</sub></p>
 
 1. Descargá **[Excel-Mac-Keys.dmg](https://github.com/frangramirez/excel-mac-keys/releases/latest/download/Excel-Mac-Keys.dmg)**.
 2. Abrilo y **arrastrá Excel-Mac-Keys a Aplicaciones**.
