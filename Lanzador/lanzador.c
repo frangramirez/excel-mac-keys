@@ -1,11 +1,11 @@
-// Teclazo — lanzador. Es lo único que vive dentro de Teclazo.app y casi nunca cambia.
+// Macanudo — lanzador. Es lo único que vive dentro de Macanudo.app y casi nunca cambia.
 // Arranca el motor (Sources/main.swift) como proceso hijo: macOS atribuye los permisos del hijo
 // al lanzador («proceso responsable»). Así el permiso de Accesibilidad queda en UNA entrada,
-// «Teclazo», y sobrevive a cada actualización del motor.
+// «Macanudo», y sobrevive a cada actualización del motor.
 //
 // Seguridad: como el motor hereda el permiso, el lanzador SÓLO arranca un motor que ningún
 // programa del usuario pueda reemplazar: archivo común (no enlace) dentro de
-// /Library/Application Support/Teclazo, con el archivo y toda la ruta de dueño root y sin
+// /Library/Application Support/Macanudo, con el archivo y toda la ruta de dueño root y sin
 // escritura para grupo ni otros. El instalador lo copia ahí con sudo. El entorno del hijo se arma
 // de cero (sin DYLD_* ni nada heredado del agente).
 #include <errno.h>
@@ -19,20 +19,20 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-static const char *kMotor = "/Library/Application Support/Teclazo/teclazo-motor";
+static const char *kMotor = "/Library/Application Support/Macanudo/macanudo-motor";
 static const char *kRuta[] = { "/", "/Library", "/Library/Application Support",
-                               "/Library/Application Support/Teclazo", NULL };
+                               "/Library/Application Support/Macanudo", NULL };
 static pid_t hijo = 0;
 static void reenviar(int s) { if (hijo > 0) kill(hijo, s); }
 
 static int protegido(const char *ruta, int esArchivo) {
   struct stat st;
-  if (lstat(ruta, &st) != 0) { fprintf(stderr, "teclazo: falta %s (%s)\n", ruta, strerror(errno)); return 0; }
+  if (lstat(ruta, &st) != 0) { fprintf(stderr, "macanudo: falta %s (%s)\n", ruta, strerror(errno)); return 0; }
   if (esArchivo ? !S_ISREG(st.st_mode) : !S_ISDIR(st.st_mode)) {
-    fprintf(stderr, "teclazo: %s no es del tipo esperado\n", ruta); return 0;
+    fprintf(stderr, "macanudo: %s no es del tipo esperado\n", ruta); return 0;
   }
   if (st.st_uid != 0 || (st.st_mode & (S_IWGRP | S_IWOTH))) {
-    fprintf(stderr, "teclazo: %s debe ser de root y sin escritura para otros; no se arranca\n", ruta);
+    fprintf(stderr, "macanudo: %s debe ser de root y sin escritura para otros; no se arranca\n", ruta);
     return 0;
   }
   return 1;
@@ -50,7 +50,7 @@ int main(void) {
 
   signal(SIGTERM, reenviar); signal(SIGINT, reenviar); signal(SIGHUP, reenviar);
   char *args[] = { (char *)kMotor, NULL };
-  if (posix_spawn(&hijo, kMotor, NULL, NULL, args, entorno) != 0) { perror("teclazo: motor"); return 1; }
+  if (posix_spawn(&hijo, kMotor, NULL, NULL, args, entorno) != 0) { perror("macanudo: motor"); return 1; }
   int estado = 0;
   while (waitpid(hijo, &estado, 0) < 0) {}
   return WIFEXITED(estado) ? WEXITSTATUS(estado) : 1;
