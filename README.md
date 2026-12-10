@@ -24,32 +24,27 @@ teclado queda exactamente como estaba.
 
 ## Instalar
 
-Requiere macOS 13 o posterior y las herramientas de línea de comandos de Apple
-(`xcode-select --install`). En la Terminal:
+1. Descargá **[Excel-Mac-Keys.dmg](https://github.com/frangramirez/excel-mac-keys/releases/latest/download/Excel-Mac-Keys.dmg)**.
+2. Abrilo y **arrastrá Excel-Mac-Keys a Aplicaciones**.
+3. Abrí la app desde Aplicaciones. La primera vez macOS avisa que no puede verificar al
+   desarrollador (la app es gratuita y no pasó por la verificación paga de Apple): andá a
+   **Configuración del Sistema → Privacidad y seguridad**, bajá hasta el final y tocá
+   **«Abrir igualmente»**.
+4. Activá **Excel-Mac-Keys** en **Privacidad y seguridad → Accesibilidad**.
 
-```bash
-git clone https://github.com/frangramirez/excel-mac-keys.git && cd excel-mac-keys && ./instalar.sh
-```
+Listo: aparece un ícono de teclado en la barra de menú y desde ahí ves si está activa. Se abre
+sola cada vez que iniciás sesión (se puede apagar desde su menú). Requiere macOS 13 o posterior;
+anda en Apple Silicon y en Intel.
 
-El instalador abre **Configuración del Sistema → Privacidad y seguridad → Accesibilidad**:
-activá **Excel-Mac-Keys** y listo. El instalador pide la contraseña de administrador para un paso
-(ver «Seguridad» más abajo). Arranca solo en cada inicio de sesión.
-
-- **Actualizar:** `git pull && ./instalar.sh`. No vuelve a pedir el permiso: Excel-Mac-Keys ocupa una
-  sola entrada en Accesibilidad y la conserva entre versiones.
-- **Quitar:** `./desinstalar.sh`.
-- **Registro:** `~/Library/Logs/excel-mac-keys.log`.
+- **Actualizar:** descargá el DMG nuevo y reemplazá la app. macOS vuelve a pedir el permiso de
+  Accesibilidad: si la entrada ya figuraba, sacala con «−» y activala cuando reaparezca.
+- **Quitar:** menú de la app → «Salir de Excel-Mac-Keys», arrastrá la app a la Papelera y borrá su
+  entrada de Accesibilidad. Al cerrarse, Control + Espacio vuelve a cambiar el idioma del teclado.
 
 ## Cómo funciona por dentro
 
-- Dos piezas: `Excel-Mac-Keys.app` es un lanzador mínimo ([`Lanzador/lanzador.c`](Lanzador/lanzador.c))
-  que tiene el permiso de Accesibilidad y arranca el motor como proceso hijo; macOS le atribuye
-  al lanzador lo que hace el motor. Como el lanzador casi nunca cambia, actualizar el motor no
-  invalida el permiso.
-- Seguridad: el motor hereda ese permiso, así que vive en `/Library/Application Support/Excel-Mac-Keys`
-  con dueño root (el instalador pide la contraseña de administrador para copiarlo). El lanzador
-  se niega a arrancar un motor que otro programa pueda haber reemplazado, le arma el entorno de
-  cero y ambos van firmados con *hardened runtime*, que ignora inyecciones vía `DYLD_*`.
+- Es una app de barra de menú (sin ícono en el Dock), un solo archivo de código:
+  [`Sources/main.swift`](Sources/main.swift).
 - Un *event tap* de teclado (por eso pide Accesibilidad) cambia el punto numérico por coma y
   captura ⌘ + número cuando Excel está al frente.
 - ⌘ + número busca los botones de la barra de acceso rápido en la ventana de Excel con la API de
@@ -57,19 +52,29 @@ activá **Excel-Mac-Keys** y listo. El instalador pide la contraseña de adminis
 - Control + Espacio se libera con `CGSSetSymbolicHotKeyEnabled`, una API privada de macOS (la
   misma que usan utilidades como AltTab). El cambio vive sólo en la sesión: no modifica tus
   preferencias guardadas. Al ser privada, una actualización de macOS podría romperla.
+- La app va firmada con *hardened runtime* (ignora inyecciones vía `DYLD_*`) y todo su código
+  está dentro del paquete sellado por la firma: si alguien la modifica, macOS le quita el permiso.
 - Probado con Excel para Mac en español; el reconocimiento de la barra también contempla los
   nombres en inglés («AutoSave», «Customize…»).
 
-Los atajos están en [`Sources/main.swift`](Sources/main.swift). La portada y la explicación
-se arman desde [`docs/fuentes/`](docs/fuentes/) (fondo generado con Nano Banana; textos y teclas
-en HTML).
+### Armar el DMG desde el código
+
+```bash
+git clone https://github.com/frangramirez/excel-mac-keys.git && cd excel-mac-keys && ./crear-dmg.sh
+```
+
+Queda en `build/Excel-Mac-Keys.dmg`. Requiere las herramientas de línea de comandos de Apple
+(`xcode-select --install`). La portada, la explicación, el ícono y el fondo del instalador se
+arman desde [`docs/fuentes/`](docs/fuentes/) (imágenes de base generadas con Nano Banana; textos
+y teclas en HTML).
 
 ---
 
 **English:** Windows-style Excel shortcuts for Excel on Mac — the numpad decimal key types a
 comma, Control+Space selects the column, ⌘+1…9/0 press Quick Access Toolbar buttons (like
-Alt+1…9 on Windows). Active only while Excel is frontmost. Install with the command above and
-enable «Excel-Mac-Keys» under Privacy & Security → Accessibility.
+Alt+1…9 on Windows). Active only while Excel is frontmost. Download the DMG, drag the app to
+Applications, open it (Privacy & Security → «Open Anyway» the first time) and enable
+«Excel-Mac-Keys» under Privacy & Security → Accessibility.
 
 ## Licencia
 

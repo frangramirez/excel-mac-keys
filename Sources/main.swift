@@ -1,25 +1,27 @@
 // Excel-Mac-Keys — atajos de Excel para Windows en Excel para Mac.
-// Rigen SÓLO mientras Excel está al frente; en cualquier otra app el teclado queda como está.
+// App de barra de menú (sin ícono en el Dock). Los atajos rigen SÓLO mientras Excel está al
+// frente; en cualquier otra app el teclado queda como está.
 //  1. El punto del teclado numérico escribe «,» (separador decimal de es-AR y otros).
 //  2. Control+Espacio llega a Excel (selecciona la columna): mientras Excel está al frente se
 //     apaga el atajo de macOS «fuente de entrada anterior» (atajo simbólico 60) y al salir de
-//     Excel vuelve como estaba. Si el usuario lo apagó en Configuración, no se toca.
+//     Excel, o al cerrar la app, vuelve como estaba. Si el usuario lo apagó en Configuración,
+//     no se toca.
 //  3. Cmd+1…9 y Cmd+0 aprietan el botón 1…10 de la barra de herramientas de acceso rápido, como
 //     Alt+número en Windows. La barra se lee en el momento: si se reordena, el número la sigue.
 //     Se cuentan los botones entre «Autoguardado» y «Personalizar barra…» (los fijos no).
 //     Cmd+1 deja de abrir «Formato de celdas»: sigue disponible con Control+1.
-// Permiso necesario: Privacidad y seguridad → Accesibilidad.
-// Si falta, NO se cierra (evita el bucle de relanzamientos de launchd): pide el permiso
-// una vez y reintenta cada 5 s dentro del mismo proceso.
+// Permiso necesario: Privacidad y seguridad → Accesibilidad. Se abre sola al iniciar sesión
+// (ítem de inicio de macOS), desactivable desde su menú.
 import AppKit
 import ApplicationServices
-setvbuf(stdout, nil, _IOLBF, 0)
+import ServiceManagement
 
 let kTeclaPuntoNumerico: Int64 = 65   // kVK_ANSI_KeypadDecimal
 let kTeclaComa: Int64 = 43            // kVK_ANSI_Comma («,» en los teclados latinos y US)
 let appsExcel: Set<String> = ["com.microsoft.Excel"]
+let kURLAyuda = URL(string: "https://github.com/frangramirez/excel-mac-keys#readme")!
 
-// La app del frente se cachea por notificación (más abajo): el callback del tap tiene que ser instantáneo.
+// La app del frente se cachea por notificación: el callback del tap tiene que ser instantáneo.
 var appAlFrente = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
 
 // --- Control+Espacio para Excel -------------------------------------------------------------
@@ -47,29 +49,11 @@ func aplicarAtajoSegunApp(_ bundle: String) {
   }
 }
 
-aplicarAtajoSegunApp(appAlFrente)
-NSWorkspace.shared.notificationCenter.addObserver(
-  forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-) { nota in
-  let app = nota.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-  appAlFrente = app?.bundleIdentifier ?? ""
-  aplicarAtajoSegunApp(appAlFrente)
+func devolverAtajo() {
+  CGSSetSymbolicHotKeyEnabled(kAtajoFuenteAnterior, atajoActivoEnConfiguracion())
 }
 
-// Al detener el agente (launchctl manda SIGTERM) el atajo vuelve a como lo tenía el usuario.
-var senales: [DispatchSourceSignal] = []
-for sig in [SIGTERM, SIGINT, SIGHUP] {
-  signal(sig, SIG_IGN)
-  let fuente = DispatchSource.makeSignalSource(signal: sig, queue: .main)
-  fuente.setEventHandler {
-    CGSSetSymbolicHotKeyEnabled(kAtajoFuenteAnterior, atajoActivoEnConfiguracion())
-    exit(0)
-  }
-  fuente.resume()
-  senales.append(fuente)
-}
-
-// --- Cmd+número → barra de acceso rápido -----------------------------------------------
+// --- Cmd+número → barra de acceso rápido -----------------------------------------------------
 // Teclas de la fila de números (kVK_ANSI_1…kVK_ANSI_0) → posición en la barra (0 = décimo).
 let kPosicionPorTecla: [Int64: Int] = [18: 0, 19: 1, 20: 2, 21: 3, 23: 4,
                                        22: 5, 26: 6, 28: 7, 25: 8, 29: 9]
@@ -109,7 +93,7 @@ func apretarBotonAccesoRapido(_ posicion: Int) {
   AXUIElementPerformAction(botones[posicion], kAXPressAction as CFString)
 }
 
-// --- Tap de teclado: punto numérico → coma y Cmd+número -----------------------------------
+// --- Tap de teclado: punto numérico → coma y Cmd+número -------------------------------------
 var tap: CFMachPort?
 
 let callback: CGEventTapCallBack = { _, tipo, evento, _ in
@@ -148,15 +132,119 @@ func crearTap() -> Bool {
   let fuente = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0)
   CFRunLoopAddSource(CFRunLoopGetMain(), fuente, .commonModes)
   CGEvent.tapEnable(tap: t, enable: true)
-  print("excel-mac-keys: activo en Excel: coma numérica, Control+Espacio y Cmd+número")
   return true
 }
 
-if !crearTap() {
-  print("excel-mac-keys: falta permiso de Accesibilidad; reintento cada 5 s")
-  _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-  Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { timer in
-    if crearTap() { timer.invalidate() }
+// --- App de barra de menú --------------------------------------------------------------------
+final class Delegado: NSObject, NSApplicationDelegate, NSMenuDelegate {
+  private var item: NSStatusItem!
+  private var reintento: Timer?
+  private var senales: [DispatchSourceSignal] = []
+
+  func applicationDidFinishLaunching(_ nota: Notification) {
+    if corriendoSinInstalar() { return }
+
+    item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    item.button?.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "Excel-Mac-Keys")
+    let menu = NSMenu()
+    menu.delegate = self
+    item.menu = menu
+
+    // Primera vez: se anota para abrirse sola al iniciar sesión.
+    let defaults = UserDefaults.standard
+    if !defaults.bool(forKey: "inicioConfigurado") {
+      try? SMAppService.mainApp.register()
+      defaults.set(true, forKey: "inicioConfigurado")
+    }
+
+    aplicarAtajoSegunApp(appAlFrente)
+    NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+    ) { nota in
+      let app = nota.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+      appAlFrente = app?.bundleIdentifier ?? ""
+      aplicarAtajoSegunApp(appAlFrente)
+    }
+
+    // Cierre por señal (apagado, `kill`): el atajo vuelve a como lo tenía el usuario.
+    for sig in [SIGTERM, SIGINT, SIGHUP] {
+      signal(sig, SIG_IGN)
+      let fuente = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+      fuente.setEventHandler { NSApp.terminate(nil) }
+      fuente.resume()
+      senales.append(fuente)
+    }
+
+    if !crearTap() {
+      _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+      reintento = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] t in
+        if crearTap() { t.invalidate(); self?.reintento = nil; self?.actualizarIcono() }
+      }
+    }
+    actualizarIcono()
   }
+
+  func applicationWillTerminate(_ nota: Notification) { devolverAtajo() }
+
+  /// Abierta desde el DMG o sin mover a Aplicaciones: el inicio automático apuntaría a una
+  /// ubicación que desaparece. Se pide moverla y se cierra.
+  private func corriendoSinInstalar() -> Bool {
+    let ruta = Bundle.main.bundlePath
+    guard ruta.hasPrefix("/Volumes/") || ruta.contains("/AppTranslocation/") else { return false }
+    NSApp.activate(ignoringOtherApps: true)
+    let alerta = NSAlert()
+    alerta.messageText = "Primero arrastrá Excel-Mac-Keys a Aplicaciones"
+    alerta.informativeText = "Después abrila desde la carpeta Aplicaciones."
+    alerta.runModal()
+    NSApp.terminate(nil)
+    return true
+  }
+
+  private func actualizarIcono() {
+    let activo = tap != nil
+    item.button?.image = NSImage(systemSymbolName: activo ? "keyboard" : "keyboard.badge.exclamationmark",
+                                 accessibilityDescription: "Excel-Mac-Keys")
+    item.button?.toolTip = activo ? "Excel-Mac-Keys: activo" : "Excel-Mac-Keys: falta el permiso de Accesibilidad"
+  }
+
+  // El menú se arma cada vez que se abre, con el estado del momento.
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    menu.removeAllItems()
+    let estado = NSMenuItem(title: tap != nil ? "Activo en Excel" : "Falta el permiso de Accesibilidad",
+                            action: nil, keyEquivalent: "")
+    estado.isEnabled = false
+    menu.addItem(estado)
+    if tap == nil {
+      menu.addItem(NSMenuItem(title: "Dar permiso…", action: #selector(abrirAccesibilidad), keyEquivalent: ""))
+    }
+    menu.addItem(.separator())
+    let inicio = NSMenuItem(title: "Abrir al iniciar sesión", action: #selector(alternarInicio), keyEquivalent: "")
+    inicio.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    menu.addItem(inicio)
+    menu.addItem(NSMenuItem(title: "Cómo se usa…", action: #selector(abrirAyuda), keyEquivalent: ""))
+    menu.addItem(.separator())
+    menu.addItem(NSMenuItem(title: "Salir de Excel-Mac-Keys", action: #selector(salir), keyEquivalent: "q"))
+    for i in menu.items where i.action != nil { i.target = self }
+  }
+
+  @objc private func abrirAccesibilidad() {
+    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+  }
+
+  @objc private func alternarInicio() {
+    if SMAppService.mainApp.status == .enabled {
+      try? SMAppService.mainApp.unregister()
+    } else {
+      try? SMAppService.mainApp.register()
+    }
+  }
+
+  @objc private func abrirAyuda() { NSWorkspace.shared.open(kURLAyuda) }
+  @objc private func salir() { NSApp.terminate(nil) }
 }
-RunLoop.main.run()
+
+let app = NSApplication.shared
+let delegado = Delegado()
+app.delegate = delegado
+app.setActivationPolicy(.accessory)
+app.run()
