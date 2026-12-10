@@ -4,10 +4,10 @@
 <dict>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleDevelopmentRegion</key><string>es</string>
-  <key>CFBundleIdentifier</key><string>ar.contablix.macanudo</string>
-  <key>CFBundleName</key><string>Macanudo</string>
-  <key>CFBundleDisplayName</key><string>Macanudo</string>
-  <key>CFBundleExecutable</key><string>macanudo</string>
+  <key>CFBundleIdentifier</key><string>ar.contablix.excel-mac-keys</string>
+  <key>CFBundleName</key><string>Excel-Mac-Keys</string>
+  <key>CFBundleDisplayName</key><string>Excel-Mac-Keys</string>
+  <key>CFBundleExecutable</key><string>excel-mac-keys</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0.0</string>
   <key>CFBundleVersion</key><string>1</string>

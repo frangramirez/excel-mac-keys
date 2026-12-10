@@ -1,4 +1,4 @@
-// Macanudo — atajos de Excel para Windows en Excel para Mac.
+// Excel-Mac-Keys — atajos de Excel para Windows en Excel para Mac.
 // Rigen SÓLO mientras Excel está al frente; en cualquier otra app el teclado queda como está.
 //  1. El punto del teclado numérico escribe «,» (separador decimal de es-AR y otros).
 //  2. Control+Espacio llega a Excel (selecciona la columna): mientras Excel está al frente se
@@ -148,12 +148,12 @@ func crearTap() -> Bool {
   let fuente = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0)
   CFRunLoopAddSource(CFRunLoopGetMain(), fuente, .commonModes)
   CGEvent.tapEnable(tap: t, enable: true)
-  print("macanudo: activo en Excel: coma numérica, Control+Espacio y Cmd+número")
+  print("excel-mac-keys: activo en Excel: coma numérica, Control+Espacio y Cmd+número")
   return true
 }
 
 if !crearTap() {
-  print("macanudo: falta permiso de Accesibilidad; reintento cada 5 s")
+  print("excel-mac-keys: falta permiso de Accesibilidad; reintento cada 5 s")
   _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
   Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { timer in
     if crearTap() { timer.invalidate() }
